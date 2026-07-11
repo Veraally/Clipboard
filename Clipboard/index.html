@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>剪贴板历史</title>
+<style>
+/* ===== 蓝白冰块玻璃质感主题 ===== */
+:root {
+  --glass: rgba(255,255,255,0.52);
+  --glass-hover: rgba(255,255,255,0.70);
+  --glass-strong: rgba(255,255,255,0.80);
+  --glass-border: rgba(255,255,255,0.50);
+  --glass-border-strong: rgba(255,255,255,0.68);
+  --accent: #8e8ea0;
+  --accent-hover: #6e6e82;
+  --accent-glass: rgba(120,120,140,0.12);
+  --text: #1a1d2e;
+  --text2: #5a6078;
+  --text3: #9098b0;
+  --danger: #e05555;
+  --danger-glass: rgba(224,85,85,0.12);
+  --pin: #e0a800;
+  --radius: 14px;
+  --radius-sm: 10px;
+  --radius-xs: 7px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+  /* 微冷色基底 — 衬托白色玻璃卡片浮起来 */
+  background: rgba(225, 230, 242, 0.45);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  color: var(--text);
+  height: 100vh; overflow: hidden;
+  display: flex; flex-direction: column;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+/* ===== 标题栏 — 玻璃质感 ===== */
+#titlebar {
+  height: 38px; min-height: 38px;
+  background: rgba(255,255,255,0.22);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border-bottom: 1px solid rgba(255,255,255,0.28);
+  display: flex; align-items: center;
+  padding: 0 14px; justify-content: space-between;
+}
+#titlebar .title {
+  color: rgba(0,0,0,0.45);
+  font-size: 13px; font-weight: 500;
+  letter-spacing: 0.5px;
+}
+#titlebar .btns { display: flex; gap: 6px; }
+#titlebar button {
+  width: 26px; height: 26px; border: none;
+  background: rgba(0,0,0,0.04);
+  color: rgba(0,0,0,0.35);
+  font-size: 13px; cursor: pointer; border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.15s;
+}
+#titlebar button:hover { background: rgba(0,0,0,0.10); color: rgba(0,0,0,0.6); }
+#titlebar .btn-close:hover { background: var(--danger); color: white; }
+
+/* ===== 搜索栏 ===== */
+#toolbar {
+  padding: 10px 14px; display: flex; gap: 10px; align-items: center;
+  border-bottom: 1px solid rgba(255,255,255,0.22);
+  background: rgba(255,255,255,0.10);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+#search {
+  flex: 1; padding: 8px 14px;
+  border: 1px solid rgba(255,255,255,0.30);
+  border-radius: 22px;
+  font-size: 13px; outline: none;
+  background: rgba(255,255,255,0.25);
+  color: var(--text);
+  transition: all 0.2s;
+}
+#search::placeholder { color: var(--text3); }
+#search:focus {
+  border-color: rgba(130,130,150,0.40);
+  background: rgba(255,255,255,0.40);
+  box-shadow: 0 0 0 3px rgba(130,130,150,0.08);
+}
+.icon-btn {
+  width: 34px; height: 34px; border: none;
+  background: rgba(255,255,255,0.20);
+  font-size: 17px; cursor: pointer; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text2); transition: all 0.15s;
+}
+.icon-btn:hover { background: rgba(255,255,255,0.40); color: var(--text); }
+
+/* ===== 列表 ===== */
+#clip-list { flex: 1; overflow-y: auto; padding: 10px 14px; }
+#clip-list::-webkit-scrollbar { width: 4px; }
+#clip-list::-webkit-scrollbar-track { background: transparent; }
+#clip-list::-webkit-scrollbar-thumb {
+  background: rgba(0,0,0,0.10); border-radius: 2px;
+}
+#clip-list::-webkit-scrollbar-thumb:hover { background: rgba(0,0,0,0.18); }
+
+/* ===== 卡片 — 核心冰块效果 ===== */
+.card {
+  background: var(--glass);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid var(--glass-border);
+  padding: 12px 14px; margin-bottom: 8px;
+  border-radius: var(--radius);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+  cursor: pointer; transition: all 0.2s ease; position: relative;
+}
+.card:hover {
+  background: var(--glass-hover);
+  border-color: var(--glass-border-strong);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+  transform: translateY(-1px);
+}
+.card.pinned {
+  border-left: 3px solid var(--pin);
+  padding-left: 11px;
+  background: rgba(224,168,0,0.06);
+}
+.card .top-row {
+  display: flex; justify-content: space-between; align-items: center;
+}
+.card .time {
+  font-size: 11px; color: var(--text3);
+  font-weight: 400; letter-spacing: 0.2px;
+}
+.card .actions { display: flex; gap: 2px; opacity: 0; transition: opacity 0.18s; }
+.card:hover .actions, .card.pinned .actions { opacity: 1; }
+.card .act-btn {
+  border: none; background: none; cursor: pointer; font-size: 14px;
+  padding: 4px 8px; border-radius: 6px; color: var(--text3);
+  transition: all 0.15s;
+}
+.card .act-btn:hover { background: rgba(0,0,0,0.06); color: var(--text); }
+.card .act-btn.act-del:hover { background: var(--danger-glass); color: var(--danger); }
+.card .act-btn.act-pin.pinned { color: var(--pin); }
+.card .text-content {
+  font-size: 13.5px; margin-top: 8px; line-height: 1.6;
+  overflow: hidden; text-overflow: ellipsis;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+  word-break: break-all; white-space: pre-wrap;
+  color: rgba(0,0,0,0.80);
+}
+.card .text-content.expanded { -webkit-line-clamp: unset; }
+.card .expand-hint {
+  font-size: 12px; color: var(--accent); margin-top: 6px; cursor: pointer;
+  font-weight: 500; transition: color 0.15s;
+}
+.card .expand-hint:hover { color: var(--accent-hover); }
+.card img.thumb {
+  max-width: 100%; max-height: 200px; border-radius: var(--radius-sm);
+  margin-top: 8px; object-fit: contain; display: block;
+}
+
+/* ===== 设置遮罩 + 面板 ===== */
+#settings-overlay {
+  display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(200, 200, 210, 0.25);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  z-index: 100;
+  justify-content: center; align-items: flex-start; padding-top: 60px;
+}
+#settings-overlay.show { display: flex; }
+#settings-panel {
+  background: rgba(255,255,255,0.58);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border: 1px solid rgba(255,255,255,0.50);
+  border-radius: 18px;
+  padding: 28px; width: 340px;
+  box-shadow: 0 16px 48px rgba(0,0,0,0.10);
+}
+#settings-panel h2 {
+  font-size: 17px; font-weight: 600; margin-bottom: 24px;
+  color: rgba(0,0,0,0.55); letter-spacing: 0.3px;
+}
+.setting-item { margin-bottom: 18px; }
+.setting-item label {
+  display: block; font-size: 12.5px; color: var(--text2);
+  margin-bottom: 7px; font-weight: 500; letter-spacing: 0.2px;
+}
+.setting-item select, .setting-item input[type=number] {
+  width: 100%; padding: 9px 14px;
+  border: 1px solid rgba(0,0,0,0.10);
+  border-radius: var(--radius-sm); font-size: 14px;
+  background: rgba(255,255,255,0.40);
+  color: var(--text); outline: none;
+  transition: all 0.2s;
+}
+.setting-item select:focus, .setting-item input:focus {
+  border-color: rgba(130,130,150,0.45);
+  box-shadow: 0 0 0 3px rgba(130,130,150,0.06);
+}
+.setting-item select option { background: #fff; color: #1a1d2e; }
+.setting-item input[type=checkbox] {
+  margin-right: 8px; accent-color: var(--accent);
+  width: 16px; height: 16px;
+}
+.setting-btns { display: flex; gap: 10px; justify-content: flex-end; margin-top: 24px; }
+.setting-btns button {
+  padding: 9px 22px; border: none; border-radius: var(--radius-sm);
+  font-size: 13.5px; cursor: pointer; font-weight: 500;
+  transition: all 0.15s;
+}
+.btn-primary {
+  background: var(--accent); color: white;
+  box-shadow: 0 2px 8px rgba(120,120,140,0.20);
+}
+.btn-primary:hover { background: var(--accent-hover); box-shadow: 0 4px 16px rgba(120,120,140,0.30); }
+.btn-secondary {
+  background: rgba(0,0,0,0.04); color: var(--text2);
+  border: 1px solid rgba(0,0,0,0.08);
+}
+.btn-secondary:hover { background: rgba(0,0,0,0.08); color: var(--text); }
+
+/* ===== Toast ===== */
+#toast {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+  background: rgba(255,255,255,0.55);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255,255,255,0.40);
+  color: rgba(0,0,0,0.65); padding: 9px 22px;
+  border-radius: 24px; font-size: 13px; z-index: 200;
+  opacity: 0; transition: opacity 0.3s; pointer-events: none;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+}
+#toast.show { opacity: 1; }
+
+/* ===== 空状态 ===== */
+.empty-state {
+  text-align: center; padding: 80px 20px; color: var(--text3);
+}
+.empty-state .icon { font-size: 52px; margin-bottom: 16px; opacity: 0.45; }
+.empty-state p { font-size: 13.5px; }
+</style>
+</head>
+<body>
+
+<!-- 可拖拽标题栏 -->
+<div id="titlebar">
+  <span class="title">剪贴板历史</span>
+  <div class="btns">
+    <button id="btn-minimize" title="最小化">─</button>
+    <button id="btn-close" class="btn-close" title="关闭">✕</button>
+  </div>
+</div>
+
+<div id="toolbar">
+  <input type="text" id="search" placeholder="搜索记录..." />
+  <button class="icon-btn" id="btn-settings" title="设置">⚙</button>
+</div>
+
+<div id="clip-list">
+  <div class="empty-state"><div class="icon">📋</div><p>暂无记录，复制一些内容试试</p></div>
+</div>
+
+<!-- 设置面板 -->
+<div id="settings-overlay">
+  <div id="settings-panel">
+    <h2>⚙ 设置</h2>
+    <div class="setting-item">
+      <label>保留天数</label>
+      <select id="set-retention">
+        <option value="1">1 天</option><option value="3">3 天</option>
+        <option value="5" selected>5 天</option><option value="7">7 天</option>
+        <option value="30">30 天</option>
+      </select>
+    </div>
+    <div class="setting-item">
+      <label>最大记录数</label>
+      <input type="number" id="set-maxitems" min="50" max="1000" step="50" value="200" />
+    </div>
+    <div class="setting-item">
+      <label><input type="checkbox" id="set-autostart" /> 开机自启</label>
+    </div>
+    <div class="setting-item">
+      <label>呼出/隐藏</label>
+      <input type="text" value="Alt+V" readonly style="color:var(--text3);background:rgba(255,255,255,0.25);border:1px solid rgba(0,0,0,0.08);border-radius:10px;padding:8px 12px;font-size:14px;width:100%" />
+    </div>
+    <div class="setting-btns">
+      <button class="btn-secondary" id="btn-cancel-settings">取消</button>
+      <button class="btn-primary" id="btn-save-settings">保存</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ===== 全局事件委托（解决 inline onclick 不生效的问题）=====
+document.addEventListener('DOMContentLoaded', function() {
+  // 标题栏按钮
+  document.getElementById('btn-minimize').addEventListener('click', function() {
+    window.chrome.webview.hostObjects.bridge.minimize();
+  });
+  document.getElementById('btn-close').addEventListener('click', function() {
+    window.chrome.webview.hostObjects.bridge.close();
+  });
+
+  // 标题栏拖动 — 排除按钮，否则 startDrag 会吃掉按钮的 click 事件
+  document.getElementById('titlebar').addEventListener('mousedown', function(e) {
+    if (e.target.closest('button')) return;
+    window.chrome.webview.hostObjects.bridge.startDrag();
+  });
+
+  // 窗口边缘检测 + 缩放
+  var EDGE = 6;
+  var currentEdge = null;
+  document.addEventListener('mousemove', function(e) {
+    var x = e.clientX, y = e.clientY;
+    var w = window.innerWidth, h = window.innerHeight;
+    var edge = null;
+    if (y < EDGE && x < EDGE) edge = 'topleft';
+    else if (y < EDGE && x > w - EDGE) edge = 'topright';
+    else if (y > h - EDGE && x < EDGE) edge = 'bottomleft';
+    else if (y > h - EDGE && x > w - EDGE) edge = 'bottomright';
+    else if (y < EDGE) edge = 'top';
+    else if (y > h - EDGE) edge = 'bottom';
+    else if (x < EDGE) edge = 'left';
+    else if (x > w - EDGE) edge = 'right';
+    if (edge !== currentEdge) {
+      currentEdge = edge;
+      var cursors = { left:'w-resize', right:'e-resize', top:'n-resize', bottom:'s-resize',
+        topleft:'nw-resize', topright:'ne-resize', bottomleft:'sw-resize', bottomright:'se-resize' };
+      document.body.style.cursor = edge ? (cursors[edge] || 'default') : 'default';
+    }
+  });
+  document.addEventListener('mousedown', function(e) {
+    if (currentEdge && !e.target.closest('#titlebar')) {
+      window.chrome.webview.hostObjects.bridge.beginResize(currentEdge);
+    }
+  });
+
+  // 卡片区域点击 — 通过 data-action 属性识别操作
+  document.getElementById('clip-list').addEventListener('click', function(e) {
+    var actionBtn = e.target.closest('[data-action]');
+    if (!actionBtn) {
+      // 点击卡片本体 → 复制
+      var card = e.target.closest('.card');
+      if (card && !e.target.closest('.expand-hint')) {
+        var cardId = card.getAttribute('data-id');
+        if (cardId) copyClip(cardId);
+      }
+      return;
+    }
+
+    var action = actionBtn.getAttribute('data-action');
+    var card = actionBtn.closest('.card');
+    var id = card ? card.getAttribute('data-id') : null;
+
+    if (action === 'pin' && id) pinClip(id);
+    else if (action === 'delete' && id) deleteClip(id);
+    else if (action === 'expand') toggleExpand(actionBtn);
+  });
+
+  // 设置按钮
+  document.getElementById('btn-settings').addEventListener('click', openSettings);
+  document.getElementById('btn-cancel-settings').addEventListener('click', closeSettings);
+  document.getElementById('btn-save-settings').addEventListener('click', saveSettings);
+
+  // 点击遮罩关闭设置
+  document.getElementById('settings-overlay').addEventListener('click', function(e) {
+    if (e.target === this) closeSettings();
+  });
+
+  // 搜索
+  var searchTimer;
+  document.getElementById('search').addEventListener('input', function() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function() {
+      currentSearch = document.getElementById('search').value;
+      loadClips();
+    }, 300);
+  });
+});
+
+// ===== C# → JS 通信桥梁 (WebView2 PostWebMessageAsJson) =====
+window.chrome.webview.addEventListener('message', function(e) {
+  var msg = e.data;
+  if (!msg) return;
+  switch (msg.type) {
+    case 'clipsResult': renderClips(msg.data.clips); break;
+    case 'newClip': prependClip(msg.data); showToast('📝 ' + (msg.data.content || '[图片]').substring(0, 30)); break;
+    case 'clipDeleted': removeClip(msg.data.id); showToast('已删除'); break;
+    case 'clipUpdated': updateClip(msg.data); break;
+    case 'settingsResult': fillSettings(msg.data); break;
+    case 'settingsSaved': closeSettings(); showToast('✅ 设置已保存'); break;
+  }
+});
+
+// ===== 剪贴板操作 =====
+var currentSearch = '';
+var allClips = [];
+
+function post(action, data) {
+  window.chrome.webview.postMessage(JSON.stringify(Object.assign({ action: action }, data || {})));
+}
+
+function minimizeWindow() {
+  window.chrome.webview.postMessage('{"action":"minimizeWindow"}');
+}
+function closeWindow() {
+  window.chrome.webview.postMessage('{"action":"closeWindow"}');
+}
+
+function loadClips() {
+  post('getClips', { offset: 0, limit: 200, search: currentSearch || '' });
+}
+
+function copyClip(id) { post('copyToClipboard', { id: id }); showToast('✅ 已复制到剪贴板'); }
+function pinClip(id) { post('pinClip', { id: id }); }
+function deleteClip(id) { post('deleteClip', { id: id }); }
+
+// ===== 渲染 =====
+function renderClips(clips) {
+  allClips = clips || [];
+  var container = document.getElementById('clip-list');
+  if (allClips.length === 0) {
+    container.innerHTML = '<div class="empty-state"><div class="icon">📋</div><p>暂无记录，复制一些内容试试</p></div>';
+    return;
+  }
+
+  var html = '';
+  allClips.forEach(function(c) {
+    var timeStr = new Date(c.createdAt).toLocaleString('zh-CN');
+    var isLong = c.type === 'text' && c.content && c.content.length > 200;
+    html += '<div class="card' + (c.isPinned ? ' pinned' : '') + '" data-id="' + c.id + '">';
+    html += '<div class="top-row">';
+    html += '<span class="time">' + (c.isPinned ? '📌 ' : '') + timeStr + '</span>';
+    html += '<span class="actions">';
+    html += '<button class="act-btn act-pin' + (c.isPinned ? ' pinned' : '') + '" data-action="pin" title="置顶">📌</button>';
+    html += '<button class="act-btn act-del" data-action="delete" title="删除">🗑</button>';
+    html += '</span></div>';
+
+    if (c.type === 'image') {
+      var src = c.thumbUrl || '';
+      html += '<img class="thumb" src="' + src + '" loading="lazy" />';
+    } else {
+      var content = c.content || '';
+      html += '<div class="text-content">' + escHtml(content) + '</div>';
+      if (isLong) {
+        html += '<div class="expand-hint" data-action="expand">展开全文 (' + c.charCount + '字)</div>';
+      }
+    }
+    html += '</div>';
+  });
+  container.innerHTML = html;
+}
+
+function prependClip(c) {
+  allClips.unshift(c);
+  renderClips(allClips);
+}
+
+function removeClip(id) {
+  allClips = allClips.filter(function(c) { return c.id !== id; });
+  renderClips(allClips);
+}
+
+function updateClip(c) {
+  allClips = allClips.map(function(x) { return x.id === c.id ? c : x; });
+  // 重新排序：置顶优先 → 时间降序
+  allClips.sort(function(a, b) {
+    if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+    return new Date(b.createdAt) - new Date(a.createdAt);
+  });
+  renderClips(allClips);
+}
+
+function toggleExpand(el) {
+  var textDiv = el.parentElement.querySelector('.text-content');
+  if (!textDiv) return;
+  textDiv.classList.toggle('expanded');
+  el.textContent = textDiv.classList.contains('expanded') ? '收起' : '展开全文 (' + (el.dataset.count || '?') + '字)';
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// ===== 设置 =====
+var currentSettings = {};
+function fillSettings(s) {
+  currentSettings = s;
+  document.getElementById('set-retention').value = s.RetentionDays || 5;
+  document.getElementById('set-maxitems').value = s.MaxItems || 200;
+  document.getElementById('set-autostart').checked = s.AutoStart || false;
+}
+
+function openSettings() {
+  document.getElementById('settings-overlay').classList.add('show');
+}
+function closeSettings() {
+  document.getElementById('settings-overlay').classList.remove('show');
+}
+function saveSettings() {
+  post('saveSettings', {
+    retentionDays: parseInt(document.getElementById('set-retention').value),
+    maxItems: parseInt(document.getElementById('set-maxitems').value),
+    autoStart: document.getElementById('set-autostart').checked,
+    hotkey: 'Alt+V',
+    startMinimized: true
+  });
+}
+
+// ===== Toast =====
+function showToast(msg) {
+  var el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(el._timer);
+  el._timer = setTimeout(function() { el.classList.remove('show'); }, 1800);
+}
+
+// ===== 初始化 =====
+post('getClips', { offset: 0, limit: 200 });
+post('getSettings');
+</script>
+</body>
+</html>
